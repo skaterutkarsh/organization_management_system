@@ -1,83 +1,72 @@
 Organization Management Backend (STEPS TO RUN )
 
 This backend implements multitenant organization logic with:
-- Dynamic collection creation  
-- Update (rename collection and sync data )
-- Master database for organization metadata  
-- Admin login + JWT  
-- Bcrypt hashed passwords  
+1 Dynamic collection creation  
+2 Update (rename collection and sync data )
+3 Master database for organization metadata  
+4 Admin login and JWT  
+5 Bcrypt hashed passwords  
 
 STEPS
-Install & Run
-
-Install dependencies
-
-npm install
-
-
-Start MongoDB
+1 Install & Run
+2 Install dependencies
+3 npm install
+4 Start MongoDB
 Ensure MongoDB is running locally or update the `.env` file.
-
-Run the server
-
-npm run dev
+5 Run the server
+6 npm run dev
 
 
 Server will run at:
 http://localhost:5000
 
 
+Architecture Summary and brief notes
 
-Architecture Summary
+1. Multi-Tenant Architecture
 
-Master DB Collection (`Organization`)
-Stores:
-- organization_name
-- collection_name
-- admin email
-- admin password hash
+Each organization has its own dynamically generated collection.
+This improves:
+Data isolation
+Security
+Scalability
+Easier data management
 
-Dynamic Collections
-Each org has its own MongoDB collection:
+2. Dynamic Collection Creation
+Collection names are sanitized and generated using:
+org_<cleaned_organization_name>
+This prevents invalid characters and ensures consistency.
 
-org_<sanitized_name>
+3. Update = Rename + Sync
+When renaming an organization:
+A new collection is created for the new name
+All data from the old collection is migrated
+Old collection is cleaned
 
+This ensures:
+New org identity is reflected
+No stale or duplicate data exists
+A clean transition that meets assignment requirements
 
-Update Organization = RENAME + SYNC + UPDATE ADMIN
+4. Service Layer Architecture
+We separate the code into:
 
-Required steps:
-1. Validate new organization name does not exist  
-2. Create new collection with new name  
-3. Copy all documents from old collection to new collection  
-4. Delete old collection  
-5. Update master DB (name, collection, admin email & password)  
+Controllers (handle input/output)
+Services (handle logic)
+Models (handle DB)
 
-API Endpoints
+5. Security Using JWT + bcrypt
 
-POST /org/create
-{
-  "organization_name": "Acme",
-  "email": "admin@mail.com",
-  "password": "123456"
-}
-GET /org/get?organization_name=Acme
+We use:
+bcrypt for hashing passwords
+JWT for secure authentication on update/delete operations
+This prevents:
+Unauthorized access
+Plaintext password vulnerabilities
+Cross-organization manipulation
 
-PUT /org/update (JWT required)
-{
-  "organization_name": "NewAcme",
-  "email": "new@mail.com",
-  "password": "newpass"
-}
-
-
-DELETE /org/delete (JWT required)
-{
-  "organization_name": "Acme"
-}
-
-
-POST /admin/login
-{
-  "email": "admin@mail.com",
-  "password": "123456"
-}
+6. Organization Metadata in Master DB
+Storing org details in a single master collection makes it easy to:
+Manage tenants
+Track admin credentials
+Access collection names dynamically
